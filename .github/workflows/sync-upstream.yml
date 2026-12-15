@@ -1,0 +1,42 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    # 每小时执行一次（UTC）
+    - cron: '0 * * * *'
+  workflow_dispatch:  # 允许手动触发
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Sync content from upstream
+        run: |
+          git remote add upstream https://github.com/jinzhe333/huashijie-share.git || true
+          git fetch upstream main
+
+          # 只同步上游的内容文件，保留 .github 等工作流目录
+          git checkout upstream/main -- huashijie.m3u huashijie-epg.xml
+
+          if git diff --staged --quiet; then
+            echo "Already up to date with upstream."
+          else
+            git add huashijie.m3u huashijie-epg.xml
+            git commit -m "sync: update from upstream $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push origin main
+            echo "Synced and pushed changes from upstream."
+          fi
