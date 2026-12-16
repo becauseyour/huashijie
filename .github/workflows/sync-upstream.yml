@@ -26,17 +26,30 @@ jobs:
 
       - name: Sync content from upstream
         run: |
+          set -e
           git remote add upstream https://github.com/jinzhe333/huashijie-share.git || true
           git fetch upstream main
 
-          # 只同步上游的内容文件，保留 .github 等工作流目录
+          echo "=== Upstream HEAD ==="
+          git rev-parse upstream/main
+          echo "=== Local file SHAs before ==="
+          git rev-parse HEAD:huashijie.m3u HEAD:huashijie-epg.xml || true
+          echo "=== Upstream file SHAs ==="
+          git rev-parse upstream/main:huashijie.m3u upstream/main:huashijie-epg.xml
+
+          # 只同步这两个内容文件，保留 .github
           git checkout upstream/main -- huashijie.m3u huashijie-epg.xml
 
+          echo "=== Staged changes ==="
+          git diff --staged --stat || true
+
           if git diff --staged --quiet; then
-            echo "Already up to date with upstream."
+            echo "Already up to date with upstream (both m3u and epg unchanged)."
           else
             git add huashijie.m3u huashijie-epg.xml
             git commit -m "sync: update from upstream $(date -u +'%Y-%m-%d %H:%M UTC')"
             git push origin main
             echo "Synced and pushed changes from upstream."
+            echo "=== Local file SHAs after ==="
+            git rev-parse HEAD:huashijie.m3u HEAD:huashijie-epg.xml
           fi
